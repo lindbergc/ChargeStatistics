@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ChargerStatistics.Api/ChargerStatistics.Api.csproj" />
+    <Project Path="src/ChargerStatistics.ZaptecTester/ChargerStatistics.ZaptecTester.csproj" />
+    <Project Path="src/ChargerStatistics.Web/ChargerStatistics.Web.csproj" />
+    <Project Path="src/ChargerStatistics.Desktop/ChargerStatistics.Desktop.csproj" />
+  </Folder>
+</Solution>

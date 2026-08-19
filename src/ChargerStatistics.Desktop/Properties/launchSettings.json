@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "ChargerStatistics.Desktop": {
+      "commandName": "Project"
+    },
+    "https": {
+      "commandName": "Project"
+    }
+  }
+}

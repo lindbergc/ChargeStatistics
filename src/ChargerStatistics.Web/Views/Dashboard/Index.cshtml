@@ -1,0 +1,332 @@
+@model ChargerStatistics.Web.Models.DashboardViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<h2 class="mb-3">Charger Statistics</h2>
+
+@if (TempData["StatusMessage"] is string statusMessage)
+{
+    <div class="alert alert-success">@statusMessage</div>
+}
+
+@if (TempData["ErrorMessage"] is string tempErrorMessage)
+{
+    <div class="alert alert-danger d-flex justify-content-between align-items-center gap-3">
+        <span>@tempErrorMessage</span>
+        <form method="post" asp-controller="Dashboard" asp-action="Retry" class="m-0">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="installationId" value="@Model.SelectedInstallationId" />
+            <input type="hidden" name="months" value="@Model.Months" />
+            <button type="submit" class="btn btn-sm btn-outline-danger">Retry</button>
+        </form>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger d-flex justify-content-between align-items-center gap-3">
+        <span>@Model.ErrorMessage</span>
+        <form method="post" asp-controller="Dashboard" asp-action="Retry" class="m-0">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="installationId" value="@Model.SelectedInstallationId" />
+            <input type="hidden" name="months" value="@Model.Months" />
+            <button type="submit" class="btn btn-sm btn-outline-danger">Retry</button>
+        </form>
+    </div>
+}
+
+<form method="get" class="row g-3 align-items-end mb-4">
+    @Html.AntiForgeryToken()
+    <div class="col-md-6">
+        <label class="form-label">Installation</label>
+        <select name="installationId" class="form-select">
+            @foreach (var installation in Model.Installations)
+            {
+                <option value="@installation.InstallationId" selected="@(installation.InstallationId == Model.SelectedInstallationId)">
+                    @installation.Name (@installation.ZaptecInstallationId)
+                </option>
+            }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label">Months</label>
+        <input type="number" min="1" max="12" name="months" value="@Model.Months" class="form-control" />
+    </div>
+    <div class="col-md-2">
+        <button type="submit" class="btn btn-primary w-100">Load</button>
+    </div>
+    @if (Model.SelectedInstallationId.HasValue)
+    {
+        <div class="col-md-2">
+            <a class="btn btn-outline-success w-100" href="@Model.ExportUrl">
+                Export Excel
+            </a>
+        </div>
+        <div class="col-md-2">
+            <button type="submit"
+                    class="btn btn-outline-primary w-100"
+                    formmethod="post"
+                    formaction="@Url.Action("Sync", "Dashboard")">
+                Sync + Refresh
+            </button>
+        </div>
+    }
+</form>
+
+@if (Model.Overview is null)
+{
+    <div class="alert alert-info">No data loaded yet.</div>
+}
+else
+{
+    <div class="mb-3">
+        <strong>Installation:</strong> @Model.Overview.InstallationName<br />
+        <strong>Period:</strong> @Model.Overview.PeriodStartMonth.ToString("yyyy-MM") - @Model.Overview.PeriodEndMonth.ToString("yyyy-MM")<br />
+        <strong>Time zone:</strong> @Model.Overview.TimeZone
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-sm table-bordered align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Charger</th>
+                    <th>User</th>
+                    @foreach (var month in Model.Overview.Months)
+                    {
+                        <th>@month<br /><span class="fw-normal">kWh / cost</span></th>
+                    }
+                    <th class="table-secondary">Total (kWh)</th>
+                    <th class="table-secondary">Avg/Month (kWh)</th>
+                    <th class="table-secondary">Total cost</th>
+                    <th class="table-secondary">Avg/Month cost</th>
+                    <th class="table-secondary">Months in Avg</th>
+                    <th class="table-secondary">Drilldown</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var charger in Model.Overview.Chargers)
+                {
+                    <tr>
+                        <td>@charger.ChargerName</td>
+                        <td>@(string.IsNullOrWhiteSpace(charger.UserName) ? "-" : charger.UserName)</td>
+                        @foreach (var month in Model.Overview.Months)
+                        {
+                            var monthly = charger.MonthlyValues.FirstOrDefault(x => x.Month == month);
+                            var monthlyCost = charger.MonthlyCostValues.FirstOrDefault(x => x.Month == month);
+                            <td>
+                                @(monthly?.TotalKwh.ToString("0", CultureInfo.InvariantCulture) ?? "0")<br />
+                                <span class="text-muted">@((monthlyCost?.Cost ?? 0m).ToString("0", CultureInfo.InvariantCulture))</span>
+                            </td>
+                        }
+                        <td>@charger.PeriodTotalKwh.ToString("0", CultureInfo.InvariantCulture)</td>
+                        <td>@charger.AveragePerMonthKwh.ToString("0", CultureInfo.InvariantCulture)</td>
+                        <td>@charger.PeriodTotalCost.ToString("0", CultureInfo.InvariantCulture)</td>
+                        <td>@charger.AveragePerMonthCost.ToString("0", CultureInfo.InvariantCulture)</td>
+                        <td>@charger.MonthsIncludedInAverage</td>
+                        <td>
+                            <a class="btn btn-sm btn-outline-primary"
+                               asp-controller="Dashboard"
+                               asp-action="Index"
+                               asp-route-installationId="@Model.SelectedInstallationId"
+                               asp-route-months="@Model.Months"
+                               asp-route-chargerId="@charger.ChargerId"
+                               asp-route-from="@Model.Overview.Months.First()"
+                               asp-route-to="@Model.Overview.Months.Last()">
+                                View
+                            </a>
+                        </td>
+                    </tr>
+                }
+                @{
+                    var installationTotalsByMonth = Model.Overview.Months
+                        .Select(month => Model.Overview.Chargers
+                            .Sum(charger => charger.MonthlyValues.FirstOrDefault(x => x.Month == month)?.TotalKwh ?? 0m))
+                        .ToList();
+                    var installationCostTotalsByMonth = Model.Overview.Months
+                        .Select(month => Model.Overview.MonthlyCosts.FirstOrDefault(x => x.Month == month))
+                        .ToList();
+                    var installationPeriodTotal = installationTotalsByMonth.Sum();
+                    var installationMonthsInAverage = installationTotalsByMonth
+                        .AsEnumerable()
+                        .Reverse()
+                        .TakeWhile(x => x > 0m)
+                        .Count();
+                    var installationAveragePerMonth = installationMonthsInAverage == 0
+                        ? 0m
+                        : installationTotalsByMonth
+                            .AsEnumerable()
+                            .Reverse()
+                            .TakeWhile(x => x > 0m)
+                            .Sum() / installationMonthsInAverage;
+                    var installationPeriodCostTotal = installationCostTotalsByMonth.Sum(x => (x?.NetworkTotalCost ?? 0m) + (x?.ElectricityTotalCost ?? 0m));
+                    var installationAverageCostPerMonth = installationMonthsInAverage == 0
+                        ? 0m
+                        : installationPeriodCostTotal / installationMonthsInAverage;
+                }
+                <tr class="table-secondary fw-semibold">
+                    <td>Installation total</td>
+                    <td>-</td>
+                    @for (var i = 0; i < installationTotalsByMonth.Count; i++)
+                    {
+                        var monthCost = installationCostTotalsByMonth[i];
+                        <td>
+                            @installationTotalsByMonth[i].ToString("0", CultureInfo.InvariantCulture)<br />
+                            <span class="text-muted">@(((monthCost?.NetworkTotalCost ?? 0m) + (monthCost?.ElectricityTotalCost ?? 0m)).ToString("0", CultureInfo.InvariantCulture))</span>
+                        </td>
+                    }
+                    <td>@installationPeriodTotal.ToString("0", CultureInfo.InvariantCulture)</td>
+                    <td>@installationAveragePerMonth.ToString("0", CultureInfo.InvariantCulture)</td>
+                    <td>@installationPeriodCostTotal.ToString("0", CultureInfo.InvariantCulture)</td>
+                    <td>@installationAverageCostPerMonth.ToString("0", CultureInfo.InvariantCulture)</td>
+                    <td>@installationMonthsInAverage</td>
+                    <td></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card mt-4 mb-4">
+        <div class="card-header">Monthly cost registration</div>
+        <div class="card-body">
+            <form method="post" asp-controller="Dashboard" asp-action="SaveMonthlyCosts" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="installationId" value="@Model.SelectedInstallationId" />
+                <input type="hidden" name="months" value="@Model.Months" />
+
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered align-middle mb-3">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Month</th>
+                                <th>Elnät totalkostnad</th>
+                                <th>El totalkostnad</th>
+                                <th>Total förbrukning (kWh)</th>
+                                <th>Kostnad per kWh</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < Model.MonthlyCostInputs.Count; i++)
+                            {
+                                var row = Model.MonthlyCostInputs[i];
+                                var totalCost = row.NetworkTotalCost + row.ElectricityTotalCost;
+                                var hasValidInputs = row.NetworkTotalCost > 0m
+                                    && row.ElectricityTotalCost > 0m
+                                    && row.TotalConsumptionKwh > 0m;
+                                var costPerKwh = hasValidInputs ? totalCost / row.TotalConsumptionKwh : 0m;
+                                <tr>
+                                    <td>
+                                        @row.Month
+                                        <input type="hidden" name="monthlyCostInputs[@i].Month" value="@row.Month" />
+                                    </td>
+                                    <td>
+                                        <input type="number"
+                                               class="form-control form-control-sm"
+                                               step="1"
+                                               min="0"
+                                               name="monthlyCostInputs[@i].NetworkTotalCost"
+                                               value="@decimal.Round(row.NetworkTotalCost, 0, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture)" />
+                                    </td>
+                                    <td>
+                                        <input type="number"
+                                               class="form-control form-control-sm"
+                                               step="1"
+                                               min="0"
+                                               name="monthlyCostInputs[@i].ElectricityTotalCost"
+                                               value="@decimal.Round(row.ElectricityTotalCost, 0, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture)" />
+                                    </td>
+                                    <td>
+                                        <input type="number"
+                                               class="form-control form-control-sm"
+                                               step="1"
+                                               min="0"
+                                               name="monthlyCostInputs[@i].TotalConsumptionKwh"
+                                               value="@decimal.Round(row.TotalConsumptionKwh, 0, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture)" />
+                                    </td>
+                                    <td>@costPerKwh.ToString("0.####", CultureInfo.InvariantCulture)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-5">
+                        <label for="monthlyCostFile" class="form-label">Excel file (same structure as export)</label>
+                        <input id="monthlyCostFile"
+                               name="monthlyCostFile"
+                               type="file"
+                               class="form-control"
+                               accept=".xlsx,.xls" />
+                    </div>
+                    <div class="col-md-7 d-flex gap-2 flex-wrap">
+                        <button type="submit" class="btn btn-primary">Save monthly costs</button>
+                        <button type="submit"
+                                class="btn btn-outline-success"
+                                formaction="@Url.Action("ExportMonthlyCosts", "Dashboard")"
+                                formmethod="post">
+                            Save to Excel
+                        </button>
+                        <button type="submit"
+                                class="btn btn-outline-secondary"
+                                formaction="@Url.Action("ImportMonthlyCosts", "Dashboard")"
+                                formmethod="post">
+                            Load from Excel
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+@if (Model.Drilldown is not null)
+{
+    <div class="d-flex justify-content-between align-items-center mt-4 mb-3">
+        <div>
+            <h4>Drilldown: @Model.Drilldown.ChargerName (@(Model.Drilldown.UserName ?? "-"))</h4>
+            <p class="text-muted">From @Model.Drilldown.FromMonth.ToString("yyyy-MM") to @Model.Drilldown.ToMonth.ToString("yyyy-MM")</p>
+        </div>
+        <a class="btn btn-outline-secondary" 
+           asp-controller="Dashboard" 
+           asp-action="Index" 
+           asp-route-installationId="@Model.SelectedInstallationId" 
+           asp-route-months="@Model.Months">
+            Close Drilldown
+        </a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-sm table-striped table-bordered">
+            <thead class="table-light">
+                <tr>
+                    <th>Date</th>
+                    <th>Total kWh</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{
+                    var nonZeroDays = Model.Drilldown.Days.Where(x => x.TotalKwh != 0m).ToList();
+                }
+
+                @if (nonZeroDays.Count == 0)
+                {
+                    <tr>
+                        <td colspan="2" class="text-muted text-center">No non-zero rows in selected period.</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var day in nonZeroDays)
+                    {
+                        <tr>
+                            <td>@day.Date.ToString("yyyy-MM-dd")</td>
+                            <td>@day.TotalKwh.ToString("0", CultureInfo.InvariantCulture)</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+}

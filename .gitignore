@@ -1,0 +1,50 @@
+# .NET build output
+**/bin/
+**/obj/
+**/out/
+**/publish/
+
+# Test output
+TestResults/
+**/TestResults/
+*.trx
+*.coverage
+*.coveragexml
+
+# Visual Studio / IDE
+.vs/
+.vscode/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.rsuser
+*.csproj.user
+
+# Logs and temp files
+*.log
+*.tmp
+*.cache
+*.pid
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local settings / secrets
+**/appsettings.local.json
+**/appsettings.*.local.json
+.env
+.env.*
+
+# Project-generated artifacts
+artifacts/publish/
+artifacts/installer/
+src/ChargerStatistics.Desktop/artifacts/
+
+# BMAD generated output
+_bmad-output/
+
+# Local scratch file in repo root
+Copy of Elkostnad laddning.xlsx

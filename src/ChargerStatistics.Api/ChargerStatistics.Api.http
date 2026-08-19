@@ -1,0 +1,6 @@
+@ChargerStatistics.Api_HostAddress = http://localhost:5139
+
+GET {{ChargerStatistics.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
